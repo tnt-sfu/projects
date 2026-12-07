@@ -1,0 +1,69 @@
+1. Design a grid (in EPSG:3857) for implementing precision agriculture. [5pts]
+
+Confirm you completed the above step: Yes 
+
+Confirm you saved screenshot of "Processing Toolbox" dialog box: Yes 
+
+Additional notes: I set the Extent to the boundary layer and used a Horizontal and Vertical spacing of 100 meters to generate an optimized 100m x 100m grid for the field. The temporary grid was saved as a permanent layer and named "Grid". 
+
+2. Simulate soil fertility, and justify your choice of number of samples and sampling radius. (8+2 pts)
+
+Confirm you completed the above step: Yes 
+
+Confirm you saved screenshot of "Processing Toolbox" dialog box: Yes 
+
+Additional notes: The temporary centroids layer was saved as a permanent layer named "soilsampling" (display name adjusted to remove "- centroids"). 
+
+Justification: I used the default values of 1 sample (n_samples=1) and the default radius (r_samples=1) at the centroid of each cell. Initially, the QGIS software crashed a few times when attempting to run the script for this step because the grid was set to a 1m x 1m default spacing, which generated hundreds of thousands of sample points and overloaded the system's memory. After diagnosing the issue, I redesigned the grid with a realistic 100m x 100m spacing. Taking 1 sample at the center of each of the 32 newly generated grid cells provides a highly sufficient and even distribution of soil fertility data across the field without causing software crashes. 
+
+3. Calculate the average of the nutrients in the soilsamplingresults [5pts]
+
+Confirm you completed the above step: Yes 
+
+Confirm you saved screenshot of "Processing Toolbox" dialog box: Yes 
+
+Additional notes: I used the QGIS 'Aggregate' processing tool, grouped by input_id, set X and Y to first_value, and set the soil nutrients to mean. The output was saved as a permanent layer named "soilsamplingaggregate". 
+
+4. Map average of the nutrients to grid. [5pts]
+
+Confirm you completed the above step: Yes 
+
+Confirm you saved screenshot of "Processing Toolbox" dialog box: Yes 
+
+Additional notes: I used the 'Join attributes by field value' processing tool to map the soilsamplingaggregate nutrient averages directly to the base Grid layer. The joined layer was saved permanently. 
+
+5. Create a farminginputs layer with attributes N,P,K and seedingrate, where N,P,K correspond to lb/ac of fertilizer to be added, and attribute seedingrate equals seeding-rate in 1000s of seeds per ac. [8+2pts]
+
+Confirm you completed the above step: Yes 
+
+Confirm you saved screenshot of "Processing Toolbox" dialog box: Yes 
+
+Additional notes: The joined grid layer from Step 4 was permanently saved and renamed to "farminginputs". 
+
+Explain how you have calculated lb/a of fertilizer: To calculate the required lb/ac of fertilizer for N, P, and K, I subtracted the existing soil nutrient level from the optimal target (N: 60, P: 30, K: 200). If there was a nutrient deficit, I multiplied that difference by 2.25 (the maximum recommended rate of 2-2.25 lb/ac per 1 ppm of deficiency). I used the QGIS max() function (e.g., max(0, (60 - "soil_N") * 2.25)) to ensure that if the soil already met or exceeded the optimal target, the formula would output 0 lbs/ac instead of a negative number. For the seeding rate, I applied a flat optimal rate of 35 (representing 35,000 seeds per acre). 
+
+6. Simulate application of farminginputs, plant growth and harvesting by running grow_plants_harvest with farminginputs_layername="farminginputs". This will generate yield.csv. [2.5pts]
+
+Confirm you completed the above step: Yes 
+
+Confirm you saved screenshot of "Processing Toolbox" dialog box: NA 
+
+Additional notes: I ran the grow_plants_harvest(farminginputs_layername="farminginputs") command in the QGIS Python Console. This successfully generated the yield.csv file, which I then imported back into my QGIS project as a Point coordinate layer and exported to a permanent GeoPackage named yield_editable. 
+
+7. Review the yield layer and calculate the sellable yield [2.5pts]
+
+Confirm you completed the above step: Yes 
+
+Confirm you saved screenshot of "Processing Toolbox" dialog box: Yes 
+
+Additional notes: I used the Field Calculator on the yield_editable layer to standardize the harvest weight to the baseline 15.5% moisture using the standard agricultural shrink formula: "wt" * ((100 - "MF") / (100 - 15.5)). The result was saved in a new decimal field named sell_yield. 
+
+8. Calculate net profit for different segment of grid [10pts]
+
+Confirm you completed the above step: Yes 
+
+Confirm you saved screenshot of "Processing Toolbox" dialog box: Yes 
+
+Additional notes: I used 'Join attributes by location' to merge farminginputs and yield_editable into a new permanent layer named profit_grid. 
+
+Calculation Logic: I used the Field Calculator to subtract total costs from total revenue. Because the given costs are per acre, I multiplied the total input cost by 2.471 (the exact acreage of a 100m x 100m grid cell) to find the cost per cell. I calculated revenue by multiplying the standardized sell_yield by an assumed corn price of $0.08/lb (as a specific price was not provided in the project prompt). The final formula used was: ("sell_yield" * 0.08) - ((("N" * 0.60) + ("P" * 0.43) + ("K" * 0.39) + ("seedingrate" * 3.733) + 12.50) * 2.471).
