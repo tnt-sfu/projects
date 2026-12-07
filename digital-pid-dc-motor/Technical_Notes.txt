@@ -1,0 +1,209 @@
+DESIGN OF A DIGITAL PID CONTROLLER FOR DC MOTOR SPEED CONTROL
+MSE 481 - Industrial Control Systems
+============================================================
+
+1. CONTENTS
+-----------
+Task_1.m
+    Builds the continuous DC motor transfer function and converts it to a
+    sampled-data model using a zero-order hold at Ts = 0.05 s.
+
+Task_2.m
+    Simulates the uncompensated loop, the assigned ideal digital PID at all
+    requested sampling periods, and a filtered-PID improvement.
+
+Task_3.m
+    Performs the z-plane stability analysis and creates the root-locus plots.
+
+run_all.m
+    Runs all three task files.
+
+plots/
+    Contains all submission-ready PNG figures.
+
+Task_2_Assigned_PID_Results.csv
+Task_2_Filtered_PID_Results.csv
+Task_3_Stability_Results.csv
+    Numerical result tables used in this README.
+
+Video_Demo.mp4
+    Approximately two-minute narrated demonstration.
+
+
+
+2. SOFTWARE AND RUN INSTRUCTIONS
+--------------------------------
+Required:
+    - MATLAB with Control System Toolbox
+    - A MATLAB release that supports tiledlayout and exportgraphics
+      (R2020a or later is recommended)
+
+Steps:
+    1. Extract the complete project folder.
+    2. Open the folder in MATLAB.
+    3. Run run_all.m.
+    4. Review the Command Window results, generated CSV tables, and plots.
+
+Each task may also be run independently.
+
+
+3. TASK 1 - SAMPLED-DATA PLANT MODEL
+------------------------------------
+The motor model is
+
+            0.01
+G(s) = -------------------------
+       0.005s^2 + 0.06s + 0.1001
+
+or, after normalization,
+
+             2
+G(s) = ------------------
+       s^2 + 12s + 20.02
+
+Using Ts = 0.05 s and a zero-order hold gives approximately
+
+          0.002058581z + 0.001685759
+G(z) = ---------------------------------
+        z^2 - 1.511330790z + 0.548811636
+
+The continuous and discrete models have the same DC gain:
+
+    DC gain = 0.0999001 (rad/s)/V
+
+The ZOH response follows the continuous plant response closely at the sample
+instants.
+
+
+4. TASK 2 - PERFORMANCE RESULTS
+--------------------------------
+Design targets for a 1 rad/s reference:
+
+    - Settling time < 2 s
+    - Overshoot < 5%
+    - Steady-state error < 1%
+
+4.1 Uncompensated loop, Kp = 1, Ts = 0.05 s
+
+    Stable:                  Yes
+    Settling time (2%):      1.85 s
+    Overshoot:               0.00%
+    Final speed:             0.09083 rad/s
+    Steady-state error:      90.92%
+
+The uncompensated system satisfies the settling-time and overshoot limits but
+fails the steady-state-error requirement by a large margin.
+
+4.2 Continuous-time PID benchmark
+
+The assigned gains are:
+
+    Kp = 100, Ki = 200, Kd = 10
+
+For the continuous-time loop:
+
+    Stable:                  Yes
+    Settling time (2%):      approximately 0.257 s
+    Overshoot:               approximately 1.03%
+    Steady-state error:      0%
+
+Therefore, the continuous-time benchmark satisfies all three requirements.
+
+4.3 Assigned ideal PID after exact Tustin conversion
+
+The required substitution is
+
+          2(z - 1)
+    s = ------------
+          Ts(z + 1)
+
+For the ideal PID, this creates a controller denominator z^2 - 1, including
+a high-frequency pole at z = -1. When this controller is connected to the
+ZOH plant, one closed-loop branch moves just outside the unit circle.
+
+Sampling     Stable?   Largest |pole|   Dominant unstable pole
+----------------------------------------------------------------
+0.050 s      No        1.176021         -1.176021
+0.010 s      No        1.004438         -1.004438
+0.008 s      No        1.002780         -1.002780
+0.005 s      No        1.001052         -1.001052
+0.002 s      No        1.000163         -1.000163
+0.001 s      No        1.000040         -1.000040
+
+Important interpretation:
+Reducing the sampling period makes the unstable pole approach the unit circle,
+so the response can look acceptable over a short plot window. It does not make
+the tested closed loop asymptotically stable. Settling time, overshoot, and
+steady-state error are therefore not valid final-performance measures for
+these assigned digital cases.
+
+4.4 Filtered-PID improvement
+
+A practical improvement was simulated by replacing the ideal derivative with
+
+                  Kd*s
+    derivative = --------
+                 Tf*s + 1
+
+using Tf = 0.002 s, while retaining Kp = 100, Ki = 200, and Kd = 10.
+
+Sampling   Stable?   Settling time   Overshoot   Steady-state error
+-------------------------------------------------------------------
+0.050 s    Yes       0.600 s         2.54%       approximately 0%
+0.010 s    Yes       0.250 s         1.02%       approximately 0%
+0.008 s    Yes       0.248 s         1.01%       approximately 0%
+0.005 s    Yes       0.255 s         1.01%       approximately 0%
+0.002 s    Yes       0.256 s         1.00%       approximately 0%
+0.001 s    Yes       0.257 s         1.00%       approximately 0%
+
+The filtered controller is stable at all requested sampling periods and meets
+all three project requirements in this model. Tf = 0.002 s is an improvement
+study, not a replacement for the required ideal-PID results.
+
+
+5. TASK 3 - STABILITY ANALYSIS
+------------------------------
+The root locus at Ts = 0.05 s confirms the numerical pole analysis:
+
+    - Assigned ideal PID: a branch starts at z = -1 and moves outside the
+      unit circle. The nominal closed-loop spectral radius is 1.176021.
+
+    - Filtered PID: the derivative-filter pole is inside the unit circle.
+      The nominal closed-loop spectral radius is 0.890429.
+
+The unit circle shown on the root-locus figure is the discrete-time stability
+boundary. Every closed-loop pole must lie strictly inside this circle.
+
+
+6. SUGGESTIONS FOR IMPROVEMENT
+-------------------------------
+1. Use a filtered derivative term instead of an ideal derivative. Select Tf
+   from the actual encoder-noise and actuator-bandwidth limits, then retune.
+
+2. Apply derivative action to measured speed rather than to the reference
+   error to reduce derivative kick when the command changes abruptly.
+
+3. Add actuator-voltage limits and integrator anti-windup. The linear model
+   assumes unlimited voltage, which is not realistic.
+
+4. Retune the controller directly in the z-domain for the selected sampling
+   period. Do not assume that continuous gains remain optimal after sampling.
+
+5. Select a sampling frequency comfortably above the closed-loop bandwidth
+   and confirm stability using pole locations, not only a short step plot.
+
+6. Extend the model to include encoder quantization, measurement noise,
+   computational delay, load-torque disturbances, friction nonlinearities,
+   and parameter uncertainty.
+
+
+7. CONCLUSION
+-------------
+The sampled plant model was created successfully. The uncompensated loop is
+stable but has unacceptable steady-state error. The assigned continuous PID
+meets the transient and accuracy requirements. Its ideal Tustin digital form,
+however, is formally unstable for every requested sampling period because of
+the high-frequency pole behavior near z = -1. A derivative-filtered
+implementation removes this issue in the tested model and satisfies the
+settling-time, overshoot, and steady-state-error limits.
+
